@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>จอเล่นเพลงบนรถ</title>
 <style>
-:root{--bg:#000;--card:#141414;--card2:#232323;--line:#333;--tx:#f2f2f2;--mut:#9a9a9a;--ac:#37a6ff;--ok:#3ddc97;--bad:#ff6b6b}
+:root{--bg:#000;--card:#141414;--card2:#232323;--line:#333;--tx:#f2f2f2;--mut:#9a9a9a;--ac:#37a6ff;--ok:#3ddc97;--bad:#ff6b6b;--warn:#ffb84d}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Noto Sans Thai",sans-serif;overflow:hidden}
@@ -16,16 +16,20 @@ body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-
 .player iframe,#yt{position:absolute;inset:0;width:100%;height:100%}
 .idle{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);font-size:20px;padding:20px;z-index:2;background:#0a0a0a}
 .start{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:#000d;cursor:pointer;font-size:24px;font-weight:700}
+.banner{position:absolute;left:0;right:0;top:0;z-index:4;padding:14px 18px;background:linear-gradient(#000e,#0000);font-size:clamp(20px,3.4vw,38px);font-weight:700;text-align:center;opacity:0;transition:opacity .4s;pointer-events:none;overflow-wrap:anywhere}
+.banner.on{opacity:1}.banner small{display:block;font-size:.5em;color:var(--ac);font-weight:600}
 .info .t1{font-size:20px;font-weight:700;overflow-wrap:anywhere}
 .info .t2{font-size:14px;color:var(--mut);margin-top:2px}
 .bar{height:5px;background:#2a2a2a;border-radius:5px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;width:0;background:var(--ac)}
 .tm{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:4px}
 .side{display:flex;flex-direction:column;gap:12px;min-height:0}
 .qr{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:12px}
-#qrbox{width:110px;height:110px;background:#fff;border-radius:8px;padding:6px;flex:none}
+#qrbox{width:110px;height:110px;background:#fff;border-radius:8px;padding:6px;flex:none;cursor:zoom-in}
 #qrbox img,#qrbox canvas{width:100%!important;height:100%!important}
 .qr p{margin:0;font-size:15px;line-height:1.4}.qr small{color:var(--mut);word-break:break-all}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:5px}
+.pill{display:inline-block;margin-top:4px;font-size:12px;color:var(--mut)}
+.pill.lock{color:var(--warn)}
 h3{font-size:14px;color:var(--mut);margin:0;display:flex;justify-content:space-between;font-weight:600}
 .list{flex:1;min-height:0;overflow:auto}
 .q{display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px;background:var(--card)}
@@ -43,8 +47,7 @@ h3{font-size:14px;color:var(--mut);margin:0;display:flex;justify-content:space-b
 .qrbig .box{background:#fff;border-radius:16px;padding:3vmin;width:min(80vmin,560px);height:min(80vmin,560px)}
 .qrbig .box img,.qrbig .box canvas{width:100%!important;height:100%!important}
 .qrbig p{margin:14px 0 0;font-size:20px}.qrbig small{color:var(--mut);display:block;margin-top:6px;word-break:break-all}
-#qrbox{cursor:zoom-in}
-.toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);background:var(--ok);color:#04231a;padding:10px 20px;border-radius:30px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);background:var(--ok);color:#04231a;padding:10px 20px;border-radius:30px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
 .toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -55,6 +58,7 @@ h3{font-size:14px;color:var(--mut);margin:0;display:flex;justify-content:space-b
     <div class="player">
       <div id="yt"></div>
       <div class="idle" id="idle">ยังไม่มีเพลงในคิว<br>สแกน QR เพื่อใส่เพลงได้เลย</div>
+      <div class="banner" id="banner"></div>
       <div class="start" id="start" onclick="startPlay()">▶ แตะเพื่อเริ่มเล่น</div>
     </div>
     <div class="info">
@@ -64,7 +68,7 @@ h3{font-size:14px;color:var(--mut);margin:0;display:flex;justify-content:space-b
     </div>
   </div>
   <div class="side">
-    <div class="qr"><div id="qrbox"></div><p><b>สแกนเพื่อใส่เพลง</b><br><small id="url"></small><br><span style="font-size:13px;color:var(--mut)"><i class="dot"></i><span id="online">1</span> ออนไลน์</span></p></div>
+    <div class="qr"><div id="qrbox"></div><p><b>สแกนเพื่อใส่เพลง</b><br><small id="url"></small><br><span style="font-size:13px;color:var(--mut)"><i class="dot"></i><span id="online">1</span> ออนไลน์</span><br><span class="pill" id="volTxt"></span><br><span class="pill lock" id="lockTxt" style="display:none">🔒 ปิดรับเพลงชั่วคราว</span></p></div>
     <div id="voteBox"></div>
     <h3><span>คิวถัดไป</span><span id="qCount"></span></h3>
     <div class="list" id="qList"></div>
@@ -77,7 +81,7 @@ h3{font-size:14px;color:var(--mut);margin:0;display:flex;justify-content:space-b
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-let S = null, P = null, ready = false, started = false, curId = null, restart = null, lastMsg = 0, tmr;
+let S = null, P = null, ready = false, started = false, curId = null, restart = null, lastMsg = 0, tmr, inFallback = false, vol = null, lastBanner = null, bannerTmr;
 
 function toast(t) { const e = $('toast'); e.textContent = t; e.className = 'toast on'; clearTimeout(tmr); tmr = setTimeout(() => e.className = 'toast', 2500); }
 function startPlay() { started = true; $('start').style.display = 'none'; sync(); }
@@ -86,59 +90,98 @@ function startPlay() { started = true; $('start').style.display = 'none'; sync()
 function onYouTubeIframeAPIReady() {
   P = new YT.Player('yt', { playerVars: { playsinline: 1, rel: 0 }, events: {
     onReady: () => { ready = true; sync(); },
-    onStateChange: (e) => { if (e.data === 0 && S && S.now) report(S.now.id); },
-    onError: () => { if (S && S.now) { toast('เล่นคลิปนี้ไม่ได้ ข้ามไปเพลงถัดไป'); setTimeout(() => report(S.now.id), 1200); } },
+    onStateChange: (e) => { if (e.data === 0 && S && S.now && !inFallback) report(S.now.id); },
+    onError: () => {
+      if (S && S.now && !inFallback) { toast('เล่นคลิปนี้ไม่ได้ ข้ามไปเพลงถัดไป'); setTimeout(() => report(S.now.id), 1200); }
+      else if (inFallback) setTimeout(() => { try { P.nextVideo(); } catch (e) {} }, 1500);
+    },
   } });
 }
 const KEY = new URLSearchParams(location.search).get('key') || '';
 function report(id) { fetch('/api/ended', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, key: KEY }) }).catch(() => {}); }
 function sync() {
   if (!S || !ready) return;
+  if (S.volume !== vol) { vol = S.volume; try { P.setVolume(vol); } catch (e) {} }
   const n = S.now;
-  $('idle').style.display = n ? 'none' : 'grid';
-  if (!n) { curId = null; try { P.stopVideo(); } catch (e) {} return; }
+  if (!n) {
+    curId = null;
+    const fb = !!(S.fallback && started);
+    $('idle').style.display = S.fallback ? 'none' : 'grid';
+    if (fb && !inFallback) {
+      inFallback = true;
+      try { P.loadPlaylist({ list: S.fallback, listType: 'playlist', index: Math.floor(Math.random() * 10) }); P.setShuffle(true); P.setLoop(true); } catch (e) {}
+    } else if (!fb && !S.fallback) { inFallback = false; try { P.stopVideo(); } catch (e) {} }
+    return;
+  }
+  $('idle').style.display = 'none';
   if (!started) return;
+  inFallback = false;
   if (n.id !== curId) { curId = n.id; P.loadVideoById(n.yt); }
   else if (restart !== null && S.restartSeq !== restart) P.seekTo(0, true);
   restart = S.restartSeq;
 }
 
+// message banner
+function showBanner(b) {
+  $('banner').innerHTML = `<small>💬 ${esc(b.by)}</small>${esc(b.text)}`;
+  $('banner').classList.add('on');
+  clearTimeout(bannerTmr); bannerTmr = setTimeout(() => $('banner').classList.remove('on'), 10000);
+}
+
 // state stream
 const es = new EventSource('/events');
 es.onmessage = (e) => {
-  const first = !S; S = JSON.parse(e.data);
-  if (first) restart = S.restartSeq;
+  const first = !S; S = JSON.parse(e.data); S.at = Date.now();
+  if (first) { restart = S.restartSeq; lastBanner = S.banner ? S.banner.seq : 0; }
+  if (S.banner && S.banner.seq > lastBanner) { lastBanner = S.banner.seq; showBanner(S.banner); }
   if (S.msg.seq > lastMsg) { if (lastMsg) toast(S.msg.text); lastMsg = S.msg.seq; }
   render(); sync();
 };
-const KL = (k) => k === 'skip' ? 'ข้ามเพลง' : 'ย้อนกลับ';
+const KL = { skip: 'ข้ามเพลง', prev: 'ย้อนกลับ', volup: 'เพิ่มเสียง', voldown: 'ลดเสียง' };
+function eta(s) {
+  if (s.eta == null) return '';
+  const left = s.eta - (Date.now() - S.at) / 1000;
+  return left < 45 ? ' · ถัดไป' : ' · อีก ~' + Math.round(left / 60) + ' นาที';
+}
 function render() {
   $('online').textContent = S.online;
+  $('volTxt').textContent = '🔊 เสียงเครื่องเล่น ' + S.volume + '%';
+  $('lockTxt').style.display = S.locked ? 'inline-block' : 'none';
   const n = S.now;
-  $('title').textContent = n ? n.title : '—';
-  $('sub').textContent = n ? n.author + ' · เพิ่มโดย ' + n.by : '';
+  if (n) { $('title').textContent = n.title; $('sub').textContent = n.author + ' · เพิ่มโดย ' + n.by; }
+  else if (!S.fallback) { $('title').textContent = '—'; $('sub').textContent = ''; }
   $('qCount').textContent = S.queue.length + ' เพลง';
-  $('qList').innerHTML = S.queue.length ? S.queue.map((s, i) => `<div class="q"><span class="n">${i + 1}</span><img src="https://i.ytimg.com/vi/${encodeURIComponent(s.yt)}/default.jpg" alt=""><div class="g"><div class="t1">${esc(s.title)}</div><div class="t2">${esc(s.by)}</div></div></div>`).join('') : '<div class="empty">คิวว่าง</div>';
+  $('qList').innerHTML = S.queue.length ? S.queue.map((s, i) => `<div class="q"><span class="n">${i + 1}</span><img src="https://i.ytimg.com/vi/${encodeURIComponent(s.yt)}/default.jpg" alt=""><div class="g"><div class="t1">${esc(s.title)}</div><div class="t2">${esc(s.by)}${s.dur ? ' · ' + fmt(s.dur) : ''}${eta(s)}</div></div></div>`).join('') : '<div class="empty">คิวว่าง</div>';
   renderVote();
 }
 function renderVote() {
   const v = S && S.vote;
   if (!v) { $('voteBox').innerHTML = ''; return; }
   const left = Math.max(0, Math.ceil((v.deadline - Date.now()) / 1000));
-  $('voteBox').innerHTML = `<div class="vote"><div class="vh"><b>🗳️ โหวต${KL(v.kind)}</b><span>เหลือ ${left} วิ</span></div><small>ต้องเห็นด้วยเกินครึ่ง (${v.y}/${v.need} เสียง) · ลงคะแนนที่มือถือ</small>` +
+  $('voteBox').innerHTML = `<div class="vote"><div class="vh"><b>🗳️ โหวต${KL[v.kind]}</b><span>เหลือ ${left} วิ</span></div><small>ต้องเห็นด้วยเกินครึ่ง (${v.y}/${v.need} เสียง) · ลงคะแนนที่มือถือ</small>` +
     v.voters.map((x) => `<span class="vc ${x.vote || ''}">${x.vote === 'yes' ? '✓' : x.vote === 'no' ? '✗' : '…'} ${esc(x.name)}</span>`).join('') + '</div>';
 }
 setInterval(() => {
   renderVote();
-  if (ready && S && S.now && started) {
-    try { const d = P.getDuration() || 0, c = P.getCurrentTime() || 0; $('cur').textContent = fmt(c); $('tot').textContent = fmt(d); $('prog').style.width = d ? (c / d * 100) + '%' : '0'; } catch (e) {}
-  }
+  if (!ready || !S || !started) return;
+  try {
+    if (inFallback && !S.now) {
+      const d = P.getVideoData ? P.getVideoData() : null;
+      $('title').textContent = 'เพลงสำรอง' + (d && d.title ? ' · ' + d.title : '');
+      $('sub').textContent = 'ยังไม่มีคนขอเพลง สแกน QR เพื่อใส่เพลงของคุณได้เลย';
+    }
+    if (S.now || inFallback) {
+      const d = P.getDuration() || 0, c = P.getCurrentTime() || 0;
+      $('cur').textContent = fmt(c); $('tot').textContent = fmt(d); $('prog').style.width = d ? (c / d * 100) + '%' : '0';
+    }
+  } catch (e) {}
 }, 500);
 
 function bigQr(on) { $('qrbig').classList.toggle('on', on); }
 $('qrbox').addEventListener('click', () => bigQr(true));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') bigQr(false); });
-// QR code pointing at the phone page on the local network
+
+// QR code pointing at the phone page
 fetch('/api/info').then((r) => r.json()).then((i) => {
   $('url').textContent = i.url + '/';
   const s = document.createElement('script');
