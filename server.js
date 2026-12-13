@@ -130,11 +130,26 @@ async function lookup(yt) {
   const j = await r.json();
   return { title: j.title, author: j.author_name };
 }
+const searchCache = new Map();   // saves YouTube API quota: same query within 1h is free
 async function search(q) {
+  const key = q.trim().toLowerCase();
+  const hit = searchCache.get(key);
+  if (hit && Date.now() - hit.t < 3600000) return hit.v;
+  const v = await searchApi(q);
+  searchCache.set(key, { t: Date.now(), v });
+  if (searchCache.size > 300) searchCache.delete(searchCache.keys().next().value);
+  return v;
+}
+async function searchApi(q) {
   const u = new URL('https://www.googleapis.com/youtube/v3/search');
   u.search = new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '8', q, key: YT_KEY });
   const r = await fetch(u, { signal: AbortSignal.timeout(5000) });
-  if (!r.ok) throw new Error('ค้นหาไม่สำเร็จ');
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    const reason = e.error && e.error.errors && e.error.errors[0] && e.error.errors[0].reason;
+    if (reason === 'quotaExceeded' || reason === 'rateLimitExceeded') throw new Error('โควตาค้นหาของวันนี้หมดแล้ว วางลิงก์ YouTube แทนได้');
+    throw new Error('ค้นหาไม่สำเร็จ (ตรวจ YOUTUBE_API_KEY)');
+  }
   const j = await r.json();
   return (j.items || []).map((i) => ({
     yt: i.id.videoId,
