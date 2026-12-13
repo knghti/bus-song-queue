@@ -6,7 +6,8 @@ const os = require('os');
 
 const PORT = Number(process.env.PORT) || 3000;
 const YT_KEY = process.env.YOUTUBE_API_KEY || '';   // optional: enables in-app search
-const LIMIT = 3;            // songs per passenger in the queue
+const LIMIT = 0;            // songs per passenger in the queue (0 = no limit)
+const FAIR_ROUNDS = 3;      // each person's first N songs are interleaved fairly; their extra songs go to the back
 const VOTE_SECS = 20;       // time to vote
 const PREV_RESTART_MS = 3000;
 const PUBLIC = path.join(__dirname, 'public');
@@ -49,11 +50,32 @@ function clearVote() {
   state.vote = null;
 }
 
+// Fair ordering: take turns between people (round 1 = everyone's next song, round 2 = ...),
+// whoever played most recently goes last within a round, and songs beyond FAIR_ROUNDS per person go after all fair ones.
+const lastPlayed = new Map();   // cid -> seq when their song last started
+function reorder() {
+  const rank = new Map(), count = new Map(), first = new Map();
+  for (const s of [...state.queue].sort((a, b) => a.id - b.id)) {
+    const r = count.get(s.cid) || 0;
+    count.set(s.cid, r + 1); rank.set(s.id, r);
+    if (r === 0) first.set(s.cid, s.id);
+  }
+  state.queue.sort((a, b) =>
+    (b.pin ? 1 : 0) - (a.pin ? 1 : 0) ||
+    (rank.get(a.id) >= FAIR_ROUNDS) - (rank.get(b.id) >= FAIR_ROUNDS) ||
+    rank.get(a.id) - rank.get(b.id) ||
+    (lastPlayed.get(a.cid) || 0) - (lastPlayed.get(b.cid) || 0) ||
+    first.get(a.cid) - first.get(b.cid) ||
+    a.id - b.id);
+}
+
 function advance() {
   clearVote();
   if (state.now) { state.hist.push(state.now); if (state.hist.length > 30) state.hist.shift(); }
   state.now = state.queue.shift() || null;
+  if (state.now) { delete state.now.pin; lastPlayed.set(state.now.cid, ++seq); }
   state.startedAt = Date.now();
+  reorder();
 }
 
 function goPrevious() {
@@ -62,6 +84,7 @@ function goPrevious() {
     state.restartSeq++;                       // screen seeks back to 0:00
     state.startedAt = Date.now();
   } else {
+    state.now.pin = true;                  // keep it first in the queue
     state.queue.unshift(state.now);
     state.now = state.hist.pop();
     state.startedAt = Date.now();
@@ -216,20 +239,20 @@ async function api(req, res, p) {
     const yt = parseId(b.url || b.yt);
     if (!yt) return send(res, 400, { error: 'ลิงก์ YouTube ไม่ถูกต้อง' });
     const mine = state.queue.filter((x) => x.cid === cid).length;
-    if (mine >= LIMIT) return send(res, 400, { error: `ใส่ได้ไม่เกิน ${LIMIT} เพลงในคิว` });
+    if (LIMIT && mine >= LIMIT) return send(res, 400, { error: `ใส่ได้ไม่เกิน ${LIMIT} เพลงในคิว` });
     let info;
     try { info = await lookup(yt); } catch (e) { return send(res, 400, { error: e.message || 'ดึงข้อมูลคลิปไม่ได้' }); }
     // re-check after the await
-    if (state.queue.filter((x) => x.cid === cid).length >= LIMIT) return send(res, 400, { error: `ใส่ได้ไม่เกิน ${LIMIT} เพลงในคิว` });
+    if (LIMIT && state.queue.filter((x) => x.cid === cid).length >= LIMIT) return send(res, 400, { error: `ใส่ได้ไม่เกิน ${LIMIT} เพลงในคิว` });
     const song = { id: ++seq, yt, title: info.title, author: info.author, cid };
-    if (!state.now) { state.now = song; state.startedAt = Date.now(); } else state.queue.push(song);
+    if (!state.now) { state.now = song; state.startedAt = Date.now(); lastPlayed.set(cid, ++seq); } else { state.queue.push(song); reorder(); }
     broadcast();
-    return send(res, 200, { ok: true, position: state.queue.length });
+    return send(res, 200, { ok: true, position: state.queue.indexOf(song) + 1 });
   }
   if (p === '/api/remove') {
     const before = state.queue.length;
     state.queue = state.queue.filter((x) => !(x.id === b.id && x.cid === cid));
-    if (state.queue.length !== before) { checkVote(); broadcast(); }
+    if (state.queue.length !== before) { reorder(); checkVote(); broadcast(); }
     return send(res, 200, { ok: true });
   }
   if (p === '/api/vote/start') {
