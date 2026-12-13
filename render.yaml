@@ -1,0 +1,13 @@
+# Render.com blueprint: New + > Blueprint > connect your repo
+services:
+  - type: web
+    name: bus-song-queue
+    runtime: node
+    plan: free
+    buildCommand: "true"
+    startCommand: node server.js
+    envVars:
+      - key: SCREEN_KEY
+        generateValue: true     # secret for the bus screen: open /screen?key=<value>
+      - key: YOUTUBE_API_KEY
+        sync: false             # optional, enables search

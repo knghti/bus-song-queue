@@ -1,0 +1,8 @@
+{
+  "name": "bus-song-queue",
+  "version": "1.0.0",
+  "description": "Shared song queue for a bus karaoke screen: scan QR, add YouTube songs, vote to skip/previous",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
