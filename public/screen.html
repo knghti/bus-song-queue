@@ -38,6 +38,12 @@ h3{font-size:14px;color:var(--mut);margin:0;display:flex;justify-content:space-b
 .vc{display:inline-block;padding:4px 10px;border-radius:20px;background:var(--card2);font-size:12px;margin:0 6px 6px 0;color:var(--mut)}
 .vc.yes{color:var(--ok)}.vc.no{color:var(--bad)}
 .empty{color:var(--mut);font-size:13px;text-align:center;padding:16px}
+.qrbig{position:fixed;inset:0;background:#000e;display:none;place-items:center;z-index:20;cursor:pointer;text-align:center}
+.qrbig.on{display:grid}
+.qrbig .box{background:#fff;border-radius:16px;padding:3vmin;width:min(80vmin,560px);height:min(80vmin,560px)}
+.qrbig .box img,.qrbig .box canvas{width:100%!important;height:100%!important}
+.qrbig p{margin:14px 0 0;font-size:20px}.qrbig small{color:var(--mut);display:block;margin-top:6px;word-break:break-all}
+#qrbox{cursor:zoom-in}
 .toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);background:var(--ok);color:#04231a;padding:10px 20px;border-radius:30px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -64,6 +70,7 @@ h3{font-size:14px;color:var(--mut);margin:0;display:flex;justify-content:space-b
     <div class="list" id="qList"></div>
   </div>
 </div>
+<div class="qrbig" id="qrbig" onclick="bigQr(false)"><div><div class="box" id="qrbigbox"></div><p><b>สแกนเพื่อใส่เพลง</b> (แตะเพื่อปิด)</p><small id="url2"></small></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -128,12 +135,19 @@ setInterval(() => {
   }
 }, 500);
 
+function bigQr(on) { $('qrbig').classList.toggle('on', on); }
+$('qrbox').addEventListener('click', () => bigQr(true));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') bigQr(false); });
 // QR code pointing at the phone page on the local network
 fetch('/api/info').then((r) => r.json()).then((i) => {
   $('url').textContent = i.url + '/';
   const s = document.createElement('script');
   s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
-  s.onload = () => new QRCode($('qrbox'), { text: i.url + '/', width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
+  s.onload = () => {
+    new QRCode($('qrbox'), { text: i.url + '/', width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
+    new QRCode($('qrbigbox'), { text: i.url + '/', width: 600, height: 600, correctLevel: QRCode.CorrectLevel.M });
+    $('url2').textContent = i.url + '/';
+  };
   document.head.appendChild(s);
 });
 const y = document.createElement('script'); y.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(y);

@@ -59,8 +59,8 @@ h3{font-size:14px;color:var(--mut);margin:18px 0 8px;display:flex;justify-conten
     <button class="btn p" id="addBtn" onclick="addLink()">เพิ่ม</button>
   </div>
   <div id="searchBox" style="display:none">
-    <input class="in" id="q" style="width:100%" placeholder="🔍 หรือค้นหาเพลง แล้วกดชื่อเพื่อเพิ่ม" autocomplete="off">
-    <div id="results" style="margin-top:8px"></div>
+    <div class="add" style="margin-top:0"><input class="in" id="q" placeholder="🔍 ค้นหาเพลงบน YouTube" enterkeyhint="search" autocomplete="off"><button class="btn p" id="sBtn" onclick="doSearch()">ค้นหา</button></div>
+    <div id="results"></div>
   </div>
 
   <h3><span>คิวถัดไป</span><span class="lim" id="mine">0/3</span></h3>
@@ -131,20 +131,26 @@ async function addLink() {
 $('link').addEventListener('keydown', (e) => { if (e.key === 'Enter') addLink(); });
 
 // optional search (needs YOUTUBE_API_KEY on the server)
-let st;
 fetch('/api/info').then((r) => r.json()).then((i) => { if (i.search) $('searchBox').style.display = 'block'; }).catch(() => {});
-$('q').addEventListener('input', () => {
-  clearTimeout(st);
+// search only on button / Enter (saves the YouTube API daily quota)
+async function doSearch() {
   const q = $('q').value.trim();
-  if (!q) { $('results').innerHTML = ''; return; }
-  st = setTimeout(async () => {
-    try {
-      const r = await fetch('/api/search?q=' + encodeURIComponent(q));
-      const l = await r.json();
-      $('results').innerHTML = Array.isArray(l) && l.length ? l.map((s) => `<div class="s" style="cursor:pointer" onclick="addUrl('${esc(s.yt)}')"><img src="${esc(s.thumb || thumb(s.yt))}" alt=""><div class="g"><div class="t1">${esc(s.title)}</div><div class="t2">${esc(s.author)}</div></div><span class="tag">+ เพิ่ม</span></div>`).join('') : '<div class="empty">ไม่พบ</div>';
-    } catch (e) { $('results').innerHTML = '<div class="empty">ค้นหาไม่ได้</div>'; }
-  }, 350);
-});
+  if (q.length < 2) return;
+  $('sBtn').disabled = true; $('results').innerHTML = '<div class="empty">กำลังค้นหา…</div>';
+  try {
+    const r = await fetch('/api/search?q=' + encodeURIComponent(q));
+    const l = await r.json();
+    if (!r.ok) throw new Error(l.error || 'ค้นหาไม่ได้');
+    $('results').innerHTML = l.length ? l.map((s) => `<div class="s"><img src="${esc(s.thumb || thumb(s.yt))}" alt=""><div class="g"><div class="t1" style="white-space:normal">${esc(s.title)}</div><div class="t2">${esc(s.author)}</div></div><button class="btn p" style="padding:8px 12px" onclick="addFromSearch(this,'${esc(s.yt)}')">+ เพิ่ม</button></div>`).join('') : '<div class="empty">ไม่พบเพลงที่ค้นหา</div>';
+  } catch (e) { $('results').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  $('sBtn').disabled = false;
+}
+async function addFromSearch(btn, yt) {
+  btn.disabled = true;
+  const r = await addUrl(yt);
+  if (r) btn.textContent = '✓ แล้ว'; else btn.disabled = false;
+}
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') doSearch(); });
 connect();
 </script>
 </body>
